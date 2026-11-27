@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orçamentos e Propostas - Nelson Cobertino</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonte Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Biblioteca html2pdf.js para exportação direta em PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Ícones Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            color: #1e293b;
+        }
+        /* Estilo de inputs para facilitar toque no celular */
+        input, select, textarea {
+            font-size: 16px !important; /* Evita zoom automático no iOS */
+        }
+        /* Estilos específicos para impressão nativa caso o usuário prefira imprimir */
+        @media print {
+            body {
+                background: #ffffff !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #area-impressao {
+                box-shadow: none !important;
+                border: none !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 10mm !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-16">
+
+    <!-- Notificação Flutuante (Substitui alert()) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-4 opacity-0">
+        <div class="bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-2xl flex items-center gap-3 border border-slate-700">
+            <i data-lucide="check-circle-2" class="w-6 h-6 text-emerald-400 shrink-0"></i>
+            <span id="toast-mensagem" class="font-medium text-sm sm:text-base">Ação concluída!</span>
+        </div>
+    </div>
+
+    <!-- Barra Superior (Navegação entre Editar e Visualizar Proposta) -->
+    <header class="bg-amber-600 text-white shadow-md sticky top-0 z-40 no-print">
+        <div class="max-w-4xl mx-auto px-4 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-white/20 p-2.5 rounded-xl">
+                    <i data-lucide="hard-hat" class="w-7 h-7 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-lg sm:text-xl leading-tight tracking-tight">NELSON COBERTINO</h1>
+                    <p class="text-amber-100 text-xs sm:text-sm font-medium">Gerador de Orçamentos e Propostas</p>
+                </div>
+            </div>
+
+            <!-- Botões de Alternância de Modo -->
+            <div class="flex bg-amber-700/70 p-1 rounded-xl w-full sm:w-auto">
+                <button type="button" id="btn-aba-editar" onclick="alternarAba('editar')"
+                    class="flex-1 sm:flex-initial px-4 py-2.5 rounded-lg font-bold text-sm flex items-center justify-center gap-2 bg-white text-amber-800 shadow transition">
+                    <i data-lucide="edit-3" class="w-4 h-4"></i>
+                    1. Preencher Dados
+                </button>
+                <button type="button" id="btn-aba-proposta" onclick="alternarAba('proposta')"
+                    class="flex-1 sm:flex-initial px-4 py-2.5 rounded-lg font-bold text-sm flex items-center justify-center gap-2 text-white hover:bg-amber-600/50 transition">
+                    <i data-lucide="file-text" class="w-4 h-4"></i>
+                    2. Ver Proposta / PDF
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- TELA 1: FORMULÁRIO DE PREENCHIMENTO (OTIMIZADO PARA TRABALHADOR)      -->
+    <!-- ===================================================================== -->
+    <main id="tela-editar" class="max-w-4xl mx-auto px-4 pt-6 space-y-6 no-print">
+
+        <!-- Dica Rápida + Botão Limpar -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3 text-slate-700">
+                <i data-lucide="info" class="w-6 h-6 text-amber-600 shrink-0"></i>
+                <p class="text-sm sm:text-base">Preencha os <strong>Materiais</strong>, a <strong>Mão de Obra</strong> e o <strong>Prazo</strong>. Depois clique em <strong>Gerar Proposta</strong>.</p>
+            </div>
+            <button type="button" onclick="confirmarLimparTudo()"
+                class="text-xs sm:text-sm font-semibold text-red-600 hover:bg-red-50 px-3 py-2 rounded-xl border border-red-200 transition flex items-center gap-1.5 shrink-0">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                Novo Orçamento
+            </button>
+        </div>
+
+        <!-- SEÇÃO 1: DADOS DO PROFISSIONAL E DO CLIENTE -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-slate-800 text-white px-5 py-3.5 flex items-center gap-2.5">
+                <i data-lucide="user-check" class="w-5 h-5 text-amber-400"></i>
+                <h2 class="font-bold text-base sm:text-lg">Dados do Profissional e do Cliente</h2>
+            </div>
+
+            <div class="p-5 space-y-5">
+                <!-- Dados do Profissional (Fixo + Opcionais) -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-amber-50/70 p-4 rounded-xl border border-amber-200/80">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Profissional Responsável</label>
+                        <input type="text" id="prof-nome" value="Nelson Cobertino" oninput="salvarDadosLocal()"
+                            class="w-full rounded-xl border-slate-300 border bg-white px-3.5 py-2.5 font-bold text-slate-800 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Telefone / WhatsApp</label>
+                        <input type="tel" id="prof-telefone" placeholder="Ex: (11) 99999-9999" oninput="salvarDadosLocal()"
+                            class="w-full rounded-xl border-slate-300 border bg-white px-3.5 py-2.5 text-slate-800 focus:ring-2 focus:ring-amber-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">CPF ou CNPJ (Opcional)</label>
+                        <input type="text" id="prof-doc" placeholder="Ex: 000.000.000-00" oninput="salvarDadosLocal()"
+                            class="w-full rounded-xl border-slate-300 border bg-white px-3.5 py-2.5 text-slate-800 focus:ring-2 focus:ring-amber-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- Dados do Cliente -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="sm:col-span-2">
+                        <label class="block text-sm font-bold text-slate-700 mb-1">Nome do Cliente</label>
+                        <input type="text" id="cliente-nome" placeholder="Digite o nome do cliente..." oninput="salvarDadosLocal()"
+                            class="w-full rounded-xl border-slate-300 border px-4 py-3 text-slate-800 focus:ring-2 focus:ring-amber-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1">Data do Orçamento</label>
+                        <input type="date" id="orcamento-data" onchange="salvarDadosLocal()"
+                            class="w-full rounded-xl border-slate-300 border px-4 py-3 text-slate-800 focus:ring-2 focus:ring-amber-500 outline-none">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label class="block text-sm font-bold text-slate-700 mb-1">Endereço da Obra / Local do Serviço</label>
+                        <input type="text" id="cliente-endereco" placeholder="Rua, número, bairro, cidade..." oninput="salvarDadosLocal()"
+                            class="w-full rounded-xl border-slate-300 border px-4 py-3 text-slate-800 focus:ring-2 focus:ring-amber-500 outline-none">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEÇÃO 2: LISTA DE MATERIAIS (ESTILO PLANILHA DO EXCEL) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-emerald-700 text-white px-5 py-3.5 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="package" class="w-5 h-5 text-emerald-200"></i>
+                    <h2 class="font-bold text-base sm:text-lg">1. Lista de Materiais (Planilha)</h2>
+                </div>
+                <span class="text-xs sm:text-sm bg-emerald-800 px-3 py-1 rounded-full font-semibold">
+                    Total Materiais: <span id="badge-total-materiais">R$ 0,00</span>
+                </span>
+            </div>
+
+            <div class="p-4 sm:p-5">
+                <!-- Cabeçalho estilo Excel visível em telas médias/grandes -->
+                <div class="hidden md:grid md:grid-cols-12 gap-2 bg-slate-100 p-3 rounded-t-xl border border-slate-300 font-bold text-xs uppercase text-slate-600">
+                    <div class="col-span-5">Material (Descrição)</div>
+                    <div class="col-span-2 text-center">Quantidade</div>
+                    <div class="col-span-2 text-right">Valor Unit. (R$)</div>
+                    <div class="col-span-2 text-right">Subtotal</div>
+                    <div class="col-span-1 text-center">Ação</div>
+                </div>
+
+                <!-- Container das Linhas de Materiais -->
+                <div id="lista-materiais-editor" class="divide-y divide-slate-200 md:border-x md:border-b md:border-slate-300 md:rounded-b-xl">
+                    <!-- As linhas são inseridas dinamicamente via JavaScript -->
+                </div>
+
+                <!-- Botão Grande para Adicionar Material -->
+                <div class="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <button type="button" onclick="adicionarLinhaMaterial()"
+                        class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold px-6 py-3.5 rounded-xl shadow-sm flex items-center justify-center gap-2 text-base transition">
+                        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                        + Adicionar Material
+                    </button>
+
+                    <div class="w-full sm:w-auto bg-emerald-50 border border-emerald-200 px-5 py-3 rounded-xl flex items-center justify-between sm:justify-end gap-4">
+                        <span class="text-sm font-bold text-emerald-900">Subtotal Materiais:</span>
+                        <span id="editor-subtotal-materiais" class="text-lg font-extrabold text-emerald-700">R$ 0,00</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEÇÃO 3: MÃO DE OBRA (SEPARADA DOS MATERIAIS) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-blue-800 text-white px-5 py-3.5 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="hammer" class="w-5 h-5 text-blue-200"></i>
+                    <h2 class="font-bold text-base sm:text-lg">2. Mão de Obra (Serviços)</h2>
+                </div>
+                <span class="text-xs sm:text-sm bg-blue-900 px-3 py-1 rounded-full font-semibold">
+                    Total Mão de Obra: <span id="badge-total-mao-obra">R$ 0,00</span>
+                </span>
+            </div>
+
+            <div class="p-4 sm:p-5">
+                <!-- Cabeçalho estilo Excel visível em telas médias/grandes -->
+                <div class="hidden md:grid md:grid-cols-12 gap-2 bg-slate-100 p-3 rounded-t-xl border border-slate-300 font-bold text-xs uppercase text-slate-600">
+                    <div class="col-span-8">Descrição do Serviço de Mão de Obra</div>
+                    <div class="col-span-3 text-right">Valor do Serviço (R$)</div>
+                    <div class="col-span-1 text-center">Ação</div>
+                </div>
+
+                <!-- Container das Linhas de Mão de Obra -->
+                <div id="lista-mao-obra-editor" class="divide-y divide-slate-200 md:border-x md:border-b md:border-slate-300 md:rounded-b-xl">
+                    <!-- As linhas são inseridas dinamicamente via JavaScript -->
+                </div>
+
+                <!-- Botão Grande para Adicionar Serviço -->
+                <div class="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <button type="button" onclick="adicionarLinhaMaoObra()"
+                        class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold px-6 py-3.5 rounded-xl shadow-sm flex items-center justify-center gap-2 text-base transition">
+                        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                        + Adicionar Mão de Obra
+                    </button>
+
+                    <div class="w-full sm:w-auto bg-blue-50 border border-blue-200 px-5 py-3 rounded-xl flex items-center justify-between sm:justify-end gap-4">
+                        <span class="text-sm font-bold text-blue-900">Subtotal Mão de Obra:</span>
+                        <span id="editor-subtotal-mao-obra" class="text-lg font-extrabold text-blue-700">R$ 0,00</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEÇÃO 4: PRAZO DE PREVISÃO DE CONCLUSÃO E CONDIÇÕES -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-slate-800 text-white px-5 py-3.5 flex items-center gap-2.5">
+                <i data-lucide="calendar-clock" class="w-5 h-5 text-amber-400"></i>
+                <h2 class="font-bold text-base sm:text-lg">3. Prazo e Forma de Pagamento</h2>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <div>
+                    <label for="prazo-conclusao" class="block text-sm sm:text-base font-extrabold text-slate-800 mb-1.5">
+                        Prazo de previsão de conclusão <span class="text-amber-600">*</span>
+                    </label>
+                    <input type="text" id="prazo-conclusao"
+                        placeholder="Ex: 10 dias após pagamento efetivado"
+                        oninput="salvarDadosLocal()"
+                        class="w-full rounded-xl border-2 border-amber-300 bg-amber-50/40 px-4 py-3.5 text-slate-900 font-semibold focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none">
+                    <!-- Atalhos rápidos de prazo para facilitar no celular -->
+                    <div class="flex flex-wrap gap-2 mt-2">
+                        <span class="text-xs text-slate-500 self-center">Sugestões rápidas:</span>
+                        <button type="button" onclick="definirPrazo('10 dias após pagamento efetivado')"
+                            class="text-xs bg-slate-100 hover:bg-amber-100 text-slate-700 font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 transition">
+                            10 dias após pagamento efetivado
+                        </button>
+                        <button type="button" onclick="definirPrazo('15 dias úteis após entrada do sinal')"
+                            class="text-xs bg-slate-100 hover:bg-amber-100 text-slate-700 font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 transition">
+                            15 dias úteis após entrada do sinal
+                        </button>
+                        <button type="button" onclick="definirPrazo('5 dias após entrega dos materiais')"
+                            class="text-xs bg-slate-100 hover:bg-amber-100 text-slate-700 font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 transition">
+                            5 dias após entrega dos materiais
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="condicoes-pagamento" class="block text-sm font-bold text-slate-700 mb-1">
+                        Condições de Pagamento / Observações (Opcional)
+                    </label>
+                    <textarea id="condicoes-pagamento" rows="2"
+                        placeholder="Ex: 50% de entrada no início da obra e 50% na entrega. Orçamento válido por 15 dias."
+                        oninput="salvarDadosLocal()"
+                        class="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 focus:ring-2 focus:ring-amber-500 outline-none"></textarea>
+                </div>
+            </div>
+        </section>
+
+        <!-- RESUMO FINANCEIRO GERAL E BOTÃO PRINCIPAL -->
+        <section class="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 shadow-lg space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 border-b border-slate-700 pb-4">
+                <div class="bg-slate-800/80 p-3.5 rounded-xl">
+                    <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold block">Total Materiais</span>
+                    <span id="resumo-materiais" class="text-xl font-bold text-emerald-400">R$ 0,00</span>
+                </div>
+                <div class="bg-slate-800/80 p-3.5 rounded-xl">
+                    <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold block">Total Mão de Obra</span>
+                    <span id="resumo-mao-obra" class="text-xl font-bold text-blue-400">R$ 0,00</span>
+                </div>
+                <div class="bg-amber-600 p-3.5 rounded-xl">
+                    <span class="text-xs uppercase tracking-wider text-amber-100 font-bold block">Valor Total da Proposta</span>
+                    <span id="resumo-geral" class="text-2xl font-extrabold text-white">R$ 0,00</span>
+                </div>
+            </div>
+
+            <button type="button" onclick="alternarAba('proposta')"
+                class="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-slate-950 font-extrabold text-lg py-4 px-6 rounded-xl shadow-lg flex items-center justify-center gap-3 transition">
+                <i data-lucide="file-check-2" class="w-6 h-6"></i>
+                GERAR PROPOSTA E BAIXAR PDF
+            </button>
+        </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- TELA 2: VISUALIZAÇÃO DA PROPOSTA OFICIAL & EXPORTAÇÃO EM PDF          -->
+    <!-- ===================================================================== -->
+    <section id="tela-proposta" class="hidden max-w-4xl mx-auto px-4 pt-6 space-y-5">
+
+        <!-- Barra de Ações da Proposta (Escondida na impressão/PDF) -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 no-print">
+            <button type="button" onclick="alternarAba('editar')"
+                class="w-full sm:w-auto bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-5 py-3 rounded-xl flex items-center justify-center gap-2 transition">
+                <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                Voltar e Editar
+            </button>
+
+            <div class="flex flex-col sm:flex-row w-full sm:w-auto gap-2.5">
+                <button type="button" onclick="copiarResumoWhatsApp()"
+                    class="w-full sm:w-auto bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 font-bold px-4 py-3 rounded-xl flex items-center justify-center gap-2 transition">
+                    <i data-lucide="copy" class="w-5 h-5 text-emerald-700"></i>
+                    Copiar Texto p/ WhatsApp
+                </button>
+
+                <button type="button" id="btn-baixar-pdf" onclick="baixarPDF()"
+                    class="w-full sm:w-auto bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white font-extrabold px-6 py-3 rounded-xl shadow-md flex items-center justify-center gap-2 transition">
+                    <i data-lucide="download" class="w-5 h-5"></i>
+                    Baixar Proposta em PDF
+                </button>
+            </div>
+        </div>
+
+        <!-- FOLHA DA PROPOSTA COMERCIAL (ESTE BLOCO É CONVERTIDO PARA PDF) -->
+        <div id="area-impressao" class="bg-white rounded-2xl shadow-md border border-slate-300 p-6 sm:p-10 text-slate-900">
+
+            <!-- Cabeçalho do Documento -->
+            <div class="border-b-2 border-amber-600 pb-5 mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <span class="inline-block bg-amber-100 text-amber-800 text-xs font-extrabold uppercase tracking-widest px-2.5 py-1 rounded mb-1">
+                        Proposta Comercial & Orçamento
+                    </span>
+                    <h1 id="doc-prof-nome" class="text-2xl sm:text-3xl font-extrabold text-slate-900 uppercase tracking-tight">
+                        Nelson Cobertino
+                    </h1>
+                    <p class="text-sm font-semibold text-slate-600">Construção Civil • Reformas • Acabamentos em Geral</p>
+                    <div class="mt-2 text-xs sm:text-sm text-slate-700 space-y-0.5">
+                        <p id="doc-prof-telefone" class="hidden"></p>
+                        <p id="doc-prof-doc" class="hidden"></p>
+                    </div>
+                </div>
+
+                <div class="bg-slate-100 px-4 py-3 rounded-xl border border-slate-200 text-left sm:text-right w-full sm:w-auto">
+                    <p class="text-xs font-bold uppercase text-slate-500">Data de Emissão</p>
+                    <p id="doc-data" class="text-base font-extrabold text-slate-800">--/--/----</p>
+                    <p class="text-xs text-slate-500 mt-1">Orçamento #<span id="doc-numero">001</span></p>
+                </div>
+            </div>
+
+            <!-- Dados do Cliente -->
+            <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 mb-6">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">Dados do Cliente / Local da Obra</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+                    <p><strong class="text-slate-700">Cliente:</strong> <span id="doc-cliente-nome">Não informado</span></p>
+                    <p><strong class="text-slate-700">Local da Obra:</strong> <span id="doc-cliente-endereco">Não informado</span></p>
+                </div>
+            </div>
+
+            <!-- TABELA 1: RELAÇÃO DE MATERIAIS (ESTILO EXCEL LIMPO) -->
+            <div class="mb-7">
+                <div class="flex items-center justify-between bg-slate-800 text-white px-4 py-2 rounded-t-lg">
+                    <h3 class="font-bold text-sm uppercase tracking-wider">1. Relação de Materiais</h3>
+                    <span class="text-xs text-slate-300">Valores estimados / discriminados</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse border border-slate-300 text-sm">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-700 font-bold text-xs uppercase">
+                                <th class="border border-slate-300 px-3 py-2 text-left">Material</th>
+                                <th class="border border-slate-300 px-3 py-2 text-center w-24">Qtd.</th>
+                                <th class="border border-slate-300 px-3 py-2 text-right w-32">Valor Unit.</th>
+                                <th class="border border-slate-300 px-3 py-2 text-right w-32">Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody id="doc-tabela-materiais">
+                            <!-- Preenchido via JS -->
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-emerald-50 font-extrabold text-slate-900">
+                                <td colspan="3" class="border border-slate-300 px-3 py-2.5 text-right uppercase text-xs">
+                                    Subtotal de Materiais:
+                                </td>
+                                <td id="doc-total-materiais" class="border border-slate-300 px-3 py-2.5 text-right text-emerald-800">
+                                    R$ 0,00
+                                </td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TABELA 2: MÃO DE OBRA (SEPARADA) -->
+            <div class="mb-7">
+                <div class="flex items-center justify-between bg-slate-800 text-white px-4 py-2 rounded-t-lg">
+                    <h3 class="font-bold text-sm uppercase tracking-wider">2. Mão de Obra / Execução dos Serviços</h3>
+                    <span class="text-xs text-slate-300">Serviços profissionais</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse border border-slate-300 text-sm">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-700 font-bold text-xs uppercase">
+                                <th class="border border-slate-300 px-3 py-2 text-left">Descrição do Serviço</th>
+                                <th class="border border-slate-300 px-3 py-2 text-right w-36">Valor (R$)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="doc-tabela-mao-obra">
+                            <!-- Preenchido via JS -->
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-blue-50 font-extrabold text-slate-900">
+                                <td class="border border-slate-300 px-3 py-2.5 text-right uppercase text-xs">
+                                    Subtotal de Mão de Obra:
+                                </td>
+                                <td id="doc-total-mao-obra" class="border border-slate-300 px-3 py-2.5 text-right text-blue-800">
+                                    R$ 0,00
+                                </td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- PRAZO DE CONCLUSÃO E QUADRO DE TOTAL GERAL -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch mb-8">
+                <!-- Prazo e Condições -->
+                <div class="md:col-span-7 bg-amber-50 border border-amber-300 rounded-xl p-4 flex flex-col justify-between">
+                    <div>
+                        <p class="text-xs font-extrabold uppercase tracking-wider text-amber-800 mb-1">
+                            Prazo de Previsão de Conclusão
+                        </p>
+                        <p id="doc-prazo" class="text-base font-bold text-slate-900">
+                            10 dias após pagamento efetivado
+                        </p>
+                    </div>
+                    <div id="doc-box-condicoes" class="mt-3 pt-3 border-t border-amber-200">
+                        <p class="text-xs font-bold uppercase text-slate-600 mb-0.5">Condições / Observações:</p>
+                        <p id="doc-condicoes" class="text-xs sm:text-sm text-slate-700 whitespace-pre-line"></p>
+                    </div>
+                </div>
+
+                <!-- Resumo Final de Valores -->
+                <div class="md:col-span-5 bg-slate-900 text-white rounded-xl p-4 flex flex-col justify-between">
+                    <div class="space-y-1.5 text-sm border-b border-slate-700 pb-3">
+                        <div class="flex justify-between">
+                            <span class="text-slate-300">Total Materiais:</span>
+                            <span id="doc-resumo-mat" class="font-semibold">R$ 0,00</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-300">Total Mão de Obra:</span>
+                            <span id="doc-resumo-mao" class="font-semibold">R$ 0,00</span>
+                        </div>
+                    </div>
+                    <div class="pt-3 flex justify-between items-baseline">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-amber-400">Total Geral:</span>
+                        <span id="doc-total-geral" class="text-2xl font-extrabold text-white">R$ 0,00</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Campos de Assinatura -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-6 mt-4 border-t border-slate-200 text-center text-xs text-slate-600">
+                <div>
+                    <div class="border-b border-slate-400 h-10 mb-1.5"></div>
+                    <p class="font-bold text-slate-800 uppercase" id="doc-assinatura-prof">Nelson Cobertino</p>
+                    <p>Responsável Técnico / Prestador</p>
+                </div>
+                <div>
+                    <div class="border-b border-slate-400 h-10 mb-1.5"></div>
+                    <p class="font-bold text-slate-800 uppercase" id="doc-assinatura-cliente">De acordo do Cliente</p>
+                    <p>Aprovação da Proposta</p>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Modal de Confirmação Personalizado (Substitui confirm()) -->
+    <div id="modal-confirmacao" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center gap-3 text-red-600">
+                <i data-lucide="alert-triangle" class="w-7 h-7"></i>
+                <h3 class="font-extrabold text-lg text-slate-900">Limpar Orçamento?</h3>
+            </div>
+            <p class="text-sm text-slate-600">
+                Isso vai apagar todos os materiais, serviços e dados do cliente atuais para começar um novo orçamento do zero.
+            </p>
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="fecharModalConfirmacao()"
+                    class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-3 rounded-xl transition">
+                    Cancelar
+                </button>
+                <button type="button" onclick="executarLimparTudo()"
+                    class="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl transition">
+                    Sim, Limpar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // ESTADO INICIAL DA APLICAÇÃO
+        // =========================================================================
+        const CHAVE_STORAGE = 'nelson_cobertino_orcamento_v1';
+
+        let estado = {
+            profNome: 'Nelson Cobertino',
+            profTelefone: '',
+            profDoc: '',
+            clienteNome: '',
+            clienteEndereco: '',
+            data: new Date().toISOString().split('T')[0],
+            prazo: '10 dias após pagamento efetivado',
+            condicoes: '',
+            materiais: [
+                { id: 1, nome: '', quantidade: 1, valorUnitario: 0 }
+            ],
+            maoDeObra: [
+                { id: 1, descricao: '', valor: 0 }
+            ]
+        };
+
+        // =========================================================================
+        // INICIALIZAÇÃO E PERSISTÊNCIA (LOCALSTORAGE)
+        // =========================================================================
+        window.onload = function () {
+            carregarDadosLocal();
+            preencherInputsIniciais();
+            renderizarEditorMateriais();
+            renderizarEditorMaoObra();
+            recalcularTotais();
+            lucide.createIcons();
+        };
+
+        function carregarDadosLocal() {
+            try {
+                const salvo = localStorage.getItem(CHAVE_STORAGE);
+                if (salvo) {
+                    const parsed = JSON.parse(salvo);
+                    estado = { ...estado, ...parsed };
+                    if (!estado.materiais || estado.materiais.length === 0) {
+                        estado.materiais = [{ id: Date.now(), nome: '', quantidade: 1, valorUnitario: 0 }];
+                    }
+                    if (!estado.maoDeObra || estado.maoDeObra.length === 0) {
+                        estado.maoDeObra = [{ id: Date.now() + 1, descricao: '', valor: 0 }];
+                    }
+                }
+            } catch (e) {
+                console.error('Erro ao carregar dados salvos:', e);
+            }
+        }
+
+        function salvarDadosLocal() {
+            try {
+                estado.profNome = document.getElementById('prof-nome').value;
+                estado.profTelefone = document.getElementById('prof-telefone').value;
+                estado.profDoc = document.getElementById('prof-doc').value;
+                estado.clienteNome = document.getElementById('cliente-nome').value;
+                estado.clienteEndereco = document.getElementById('cliente-endereco').value;
+                estado.data = document.getElementById('orcamento-data').value;
+                estado.prazo = document.getElementById('prazo-conclusao').value;
+                estado.condicoes = document.getElementById('condicoes-pagamento').value;
+
+                localStorage.setItem(CHAVE_STORAGE, JSON.stringify(estado));
+            } catch (e) {
+                console.error('Erro ao salvar dados:', e);
+            }
+        }
+
+        function preencherInputsIniciais() {
+            document.getElementById('prof-nome').value = estado.profNome || 'Nelson Cobertino';
+            document.getElementById('prof-telefone').value = estado.profTelefone || '';
+            document.getElementById('prof-doc').value = estado.profDoc || '';
+            document.getElementById('cliente-nome').value = estado.clienteNome || '';
+            document.getElementById('cliente-endereco').value = estado.clienteEndereco || '';
+            document.getElementById('orcamento-data').value = estado.data || new Date().toISOString().split('T')[0];
+            document.getElementById('prazo-conclusao').value = estado.prazo || '';
+            document.getElementById('condicoes-pagamento').value = estado.condicoes || '';
+        }
+
+        // =========================================================================
+        // FORMATAÇÃO DE MOEDA E DATA
+        // =========================================================================
+        function formatarMoeda(valor) {
+            const num = Number(valor) || 0;
+            return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function formatarDataBR(dataISO) {
+            if (!dataISO) return new Date().toLocaleDateString('pt-BR');
+            const partes = dataISO.split('-');
+            if (partes.length !== 3) return dataISO;
+            return `${partes[2]}/${partes[1]}/${partes[0]}`;
+        }
+
+        // =========================================================================
+        // GERENCIAMENTO DA PLANILHA DE MATERIAIS
+        // =========================================================================
+        function renderizarEditorMateriais() {
+            const container = document.getElementById('lista-materiais-editor');
+            container.innerHTML = '';
+
+            estado.materiais.forEach((item, index) => {
+                const subtotal = (Number(item.quantidade) || 0) * (Number(item.valorUnitario) || 0);
+                const row = document.createElement('div');
+                row.className = 'p-3 md:p-2 grid grid-cols-1 md:grid-cols-12 gap-2.5 md:gap-2 items-center bg-white hover:bg-slate-50/80 transition';
+
+                row.innerHTML = `
+                    <!-- Campo Material -->
+                    <div class="md:col-span-5">
+                        <label class="block md:hidden text-xs font-bold text-slate-500 mb-1">Material #${index + 1}</label>
+                        <input type="text"
+                            value="${escapeHtml(item.nome)}"
+                            placeholder="Ex: Saco de Cimento 50kg, Tijolo, Areia..."
+                            oninput="atualizarMaterial(${item.id}, 'nome', this.value)"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+
+                    <!-- Quantidade e Valor Unitário lado a lado no celular -->
+                    <div class="grid grid-cols-2 md:contents gap-2">
+                        <div class="md:col-span-2">
+                            <label class="block md:hidden text-xs font-bold text-slate-500 mb-1">Quantidade</label>
+                            <input type="number" step="any" min="0"
+                                value="${item.quantidade === 0 ? '' : item.quantidade}"
+                                placeholder="Qtd"
+                                oninput="atualizarMaterial(${item.id}, 'quantidade', this.value)"
+                                class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-center font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block md:hidden text-xs font-bold text-slate-500 mb-1">Valor Unit. (R$)</label>
+                            <input type="number" step="0.01" min="0"
+                                value="${item.valorUnitario === 0 ? '' : item.valorUnitario}"
+                                placeholder="0,00"
+                                oninput="atualizarMaterial(${item.id}, 'valorUnitario', this.value)"
+                                class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-right font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Subtotal da Linha e Botão Excluir -->
+                    <div class="flex items-center justify-between md:contents pt-1 md:pt-0">
+                        <div class="md:col-span-2 text-right font-bold text-emerald-700 text-sm md:px-2">
+                            <span class="md:hidden text-xs text-slate-500 font-normal mr-1">Subtotal:</span>
+                            <span id="sub-mat-${item.id}">${formatarMoeda(subtotal)}</span>
+                        </div>
+
+                        <div class="md:col-span-1 flex justify-end md:justify-center">
+                            <button type="button" onclick="removerLinhaMaterial(${item.id})" title="Remover material"
+                                class="text-red-500 hover:text-red-700 hover:bg-red-50 p-2 rounded-lg transition">
+                                <i data-lucide="trash-2" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+
+            lucide.createIcons();
+        }
+
+        function adicionarLinhaMaterial() {
+            estado.materiais.push({
+                id: Date.now() + Math.random(),
+                nome: '',
+                quantidade: 1,
+                valorUnitario: 0
+            });
+            renderizarEditorMateriais();
+            recalcularTotais();
+            salvarDadosLocal();
+        }
+
+        function removerLinhaMaterial(id) {
+            if (estado.materiais.length === 1) {
+                estado.materiais[0] = { id: Date.now(), nome: '', quantidade: 1, valorUnitario: 0 };
+            } else {
+                estado.materiais = estado.materiais.filter(m => m.id !== id);
+            }
+            renderizarEditorMateriais();
+            recalcularTotais();
+            salvarDadosLocal();
+        }
+
+        function atualizarMaterial(id, campo, valor) {
+            const item = estado.materiais.find(m => m.id === id);
+            if (!item) return;
+
+            if (campo === 'nome') {
+                item.nome = valor;
+            } else {
+                item[campo] = parseFloat(valor) || 0;
+            }
+
+            const subtotal = (Number(item.quantidade) || 0) * (Number(item.valorUnitario) || 0);
+            const elSub = document.getElementById(`sub-mat-${id}`);
+            if (elSub) elSub.textContent = formatarMoeda(subtotal);
+
+            recalcularTotais();
+            salvarDadosLocal();
+        }
+
+        // =========================================================================
+        // GERENCIAMENTO DA SEÇÃO DE MÃO DE OBRA
+        // =========================================================================
+        function renderizarEditorMaoObra() {
+            const container = document.getElementById('lista-mao-obra-editor');
+            container.innerHTML = '';
+
+            estado.maoDeObra.forEach((item, index) => {
+                const row = document.createElement('div');
+                row.className = 'p-3 md:p-2 grid grid-cols-1 md:grid-cols-12 gap-2.5 md:gap-2 items-center bg-white hover:bg-slate-50/80 transition';
+
+                row.innerHTML = `
+                    <div class="md:col-span-8">
+                        <label class="block md:hidden text-xs font-bold text-slate-500 mb-1">Serviço de Mão de Obra #${index + 1}</label>
+                        <input type="text"
+                            value="${escapeHtml(item.descricao)}"
+                            placeholder="Ex: Assentamento de piso, Reboco de parede, Diária..."
+                            oninput="atualizarMaoObra(${item.id}, 'descricao', this.value)"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-800 focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+
+                    <div class="flex items-center gap-2 md:contents">
+                        <div class="flex-1 md:col-span-3">
+                            <label class="block md:hidden text-xs font-bold text-slate-500 mb-1">Valor do Serviço (R$)</label>
+                            <input type="number" step="0.01" min="0"
+                                value="${item.valor === 0 ? '' : item.valor}"
+                                placeholder="0,00"
+                                oninput="atualizarMaoObra(${item.id}, 'valor', this.value)"
+                                class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-right font-bold text-blue-800 focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+
+                        <div class="md:col-span-1 flex justify-end md:justify-center pt-5 md:pt-0">
+                            <button type="button" onclick="removerLinhaMaoObra(${item.id})" title="Remover serviço"
+                                class="text-red-500 hover:text-red-700 hover:bg-red-50 p-2 rounded-lg transition">
+                                <i data-lucide="trash-2" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+
+            lucide.createIcons();
+        }
+
+        function adicionarLinhaMaoObra() {
+            estado.maoDeObra.push({
+                id: Date.now() + Math.random(),
+                descricao: '',
+                valor: 0
+            });
+            renderizarEditorMaoObra();
+            recalcularTotais();
+            salvarDadosLocal();
+        }
+
+        function removerLinhaMaoObra(id) {
+            if (estado.maoDeObra.length === 1) {
+                estado.maoDeObra[0] = { id: Date.now(), descricao: '', valor: 0 };
+            } else {
+                estado.maoDeObra = estado.maoDeObra.filter(s => s.id !== id);
+            }
+            renderizarEditorMaoObra();
+            recalcularTotais();
+            salvarDadosLocal();
+        }
+
+        function atualizarMaoObra(id, campo, valor) {
+            const item = estado.maoDeObra.find(s => s.id === id);
+            if (!item) return;
+
+            if (campo === 'descricao') {
+                item.descricao = valor;
+            } else {
+                item.valor = parseFloat(valor) || 0;
+            }
+
+            recalcularTotais();
+            salvarDadosLocal();
+        }
+
+        // =========================================================================
+        // CÁLCULOS FINANCEIROS
+        // =========================================================================
+        function calcularTotais() {
+            const totalMateriais = estado.materiais.reduce((acc, item) => {
+                return acc + ((Number(item.quantidade) || 0) * (Number(item.valorUnitario) || 0));
+            }, 0);
+
+            const totalMaoObra = estado.maoDeObra.reduce((acc, item) => {
+                return acc + (Number(item.valor) || 0);
+            }, 0);
+
+            return {
+                totalMateriais,
+                totalMaoObra,
+                totalGeral: totalMateriais + totalMaoObra
+            };
+        }
+
+        function recalcularTotais() {
+            const { totalMateriais, totalMaoObra, totalGeral } = calcularTotais();
+
+            document.getElementById('badge-total-materiais').textContent = formatarMoeda(totalMateriais);
+            document.getElementById('editor-subtotal-materiais').textContent = formatarMoeda(totalMateriais);
+
+            document.getElementById('badge-total-mao-obra').textContent = formatarMoeda(totalMaoObra);
+            document.getElementById('editor-subtotal-mao-obra').textContent = formatarMoeda(totalMaoObra);
+
+            document.getElementById('resumo-materiais').textContent = formatarMoeda(totalMateriais);
+            document.getElementById('resumo-mao-obra').textContent = formatarMoeda(totalMaoObra);
+            document.getElementById('resumo-geral').textContent = formatarMoeda(totalGeral);
+        }
+
+        function definirPrazo(texto) {
+            const input = document.getElementById('prazo-conclusao');
+            input.value = texto;
+            salvarDadosLocal();
+            mostrarToast('Prazo selecionado!');
+        }
+
+        // =========================================================================
+        // NAVEGAÇÃO ENTRE ABAS E MONTAGEM DA PROPOSTA OFICIAL
+        // =========================================================================
+        function alternarAba(aba) {
+            salvarDadosLocal();
+
+            const telaEditar = document.getElementById('tela-editar');
+            const telaProposta = document.getElementById('tela-proposta');
+            const btnEditar = document.getElementById('btn-aba-editar');
+            const btnProposta = document.getElementById('btn-aba-proposta');
+
+            if (aba === 'proposta') {
+                montarDocumentoProposta();
+                telaEditar.classList.add('hidden');
+                telaProposta.classList.remove('hidden');
+
+                btnProposta.className = 'flex-1 sm:flex-initial px-4 py-2.5 rounded-lg font-bold text-sm flex items-center justify-center gap-2 bg-white text-amber-800 shadow transition';
+                btnEditar.className = 'flex-1 sm:flex-initial px-4 py-2.5 rounded-lg font-bold text-sm flex items-center justify-center gap-2 text-white hover:bg-amber-600/50 transition';
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+                telaProposta.classList.add('hidden');
+                telaEditar.classList.remove('hidden');
+
+                btnEditar.className = 'flex-1 sm:flex-initial px-4 py-2.5 rounded-lg font-bold text-sm flex items-center justify-center gap-2 bg-white text-amber-800 shadow transition';
+                btnProposta.className = 'flex-1 sm:flex-initial px-4 py-2.5 rounded-lg font-bold text-sm flex items-center justify-center gap-2 text-white hover:bg-amber-600/50 transition';
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        function montarDocumentoProposta() {
+            const { totalMateriais, totalMaoObra, totalGeral } = calcularTotais();
+
+            // Cabeçalho Profissional
+            const nomeProf = estado.profNome.trim() || 'Nelson Cobertino';
+            document.getElementById('doc-prof-nome').textContent = nomeProf;
+            document.getElementById('doc-assinatura-prof').textContent = nomeProf;
+
+            const elTel = document.getElementById('doc-prof-telefone');
+            if (estado.profTelefone.trim()) {
+                elTel.textContent = `Telefone / WhatsApp: ${estado.profTelefone.trim()}`;
+                elTel.classList.remove('hidden');
+            } else {
+                elTel.classList.add('hidden');
+            }
+
+            const elDoc = document.getElementById('doc-prof-doc');
+            if (estado.profDoc.trim()) {
+                elDoc.textContent = `CPF/CNPJ: ${estado.profDoc.trim()}`;
+                elDoc.classList.remove('hidden');
+            } else {
+                elDoc.classList.add('hidden');
+            }
+
+            // Data e Número
+            document.getElementById('doc-data').textContent = formatarDataBR(estado.data);
+            const numOrc = String(Math.floor(100 + (Date.now() % 900)));
+            document.getElementById('doc-numero').textContent = numOrc;
+
+            // Cliente
+            const nomeCli = estado.clienteNome.trim() || 'Cliente não especificado';
+            document.getElementById('doc-cliente-nome').textContent = nomeCli;
+            document.getElementById('doc-cliente-endereco').textContent = estado.clienteEndereco.trim() || 'Conforme combinado';
+            document.getElementById('doc-assinatura-cliente').textContent = estado.clienteNome.trim() ? estado.clienteNome.trim() : 'De acordo do Cliente';
+
+            // Tabela de Materiais
+            const tbodyMat = document.getElementById('doc-tabela-materiais');
+            tbodyMat.innerHTML = '';
+            const materiaisValidos = estado.materiais.filter(m => m.nome.trim() !== '' || m.valorUnitario > 0);
+
+            if (materiaisValidos.length === 0) {
+                tbodyMat.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="border border-slate-300 px-3 py-3 text-center text-slate-500 italic">
+                            Nenhum material discriminado (fornecido pelo cliente ou não aplicável).
+                        </td>
+                    </tr>
+                `;
+            } else {
+                materiaisValidos.forEach(m => {
+                    const sub = (Number(m.quantidade) || 0) * (Number(m.valorUnitario) || 0);
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="border border-slate-300 px-3 py-2 font-medium text-slate-800">${escapeHtml(m.nome || 'Material diverso')}</td>
+                        <td class="border border-slate-300 px-3 py-2 text-center">${m.quantidade}</td>
+                        <td class="border border-slate-300 px-3 py-2 text-right">${formatarMoeda(m.valorUnitario)}</td>
+                        <td class="border border-slate-300 px-3 py-2 text-right font-semibold">${formatarMoeda(sub)}</td>
+                    `;
+                    tbodyMat.appendChild(tr);
+                });
+            }
+
+            // Tabela de Mão de Obra
+            const tbodyMao = document.getElementById('doc-tabela-mao-obra');
+            tbodyMao.innerHTML = '';
+            const servicosValidos = estado.maoDeObra.filter(s => s.descricao.trim() !== '' || s.valor > 0);
+
+            if (servicosValidos.length === 0) {
+                tbodyMao.innerHTML = `
+                    <tr>
+                        <td colspan="2" class="border border-slate-300 px-3 py-3 text-center text-slate-500 italic">
+                            Nenhum serviço de mão de obra discriminado.
+                        </td>
+                    </tr>
+                `;
+            } else {
+                servicosValidos.forEach(s => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="border border-slate-300 px-3 py-2 font-medium text-slate-800">${escapeHtml(s.descricao || 'Serviço de mão de obra')}</td>
+                        <td class="border border-slate-300 px-3 py-2 text-right font-semibold">${formatarMoeda(s.valor)}</td>
+                    `;
+                    tbodyMao.appendChild(tr);
+                });
+            }
+
+            // Prazo e Condições
+            document.getElementById('doc-prazo').textContent = estado.prazo.trim() || '10 dias após pagamento efetivado';
+
+            const boxCond = document.getElementById('doc-box-condicoes');
+            const txtCond = document.getElementById('doc-condicoes');
+            if (estado.condicoes.trim()) {
+                txtCond.textContent = estado.condicoes.trim();
+                boxCond.classList.remove('hidden');
+            } else {
+                boxCond.classList.add('hidden');
+            }
+
+            // Totais
+            document.getElementById('doc-total-materiais').textContent = formatarMoeda(totalMateriais);
+            document.getElementById('doc-total-mao-obra').textContent = formatarMoeda(totalMaoObra);
+            document.getElementById('doc-resumo-mat').textContent = formatarMoeda(totalMateriais);
+            document.getElementById('doc-resumo-mao').textContent = formatarMoeda(totalMaoObra);
+            document.getElementById('doc-total-geral').textContent = formatarMoeda(totalGeral);
+        }
+
+        // =========================================================================
+        // EXPORTAÇÃO EM PDF (HTML2PDF.JS) E CÓPIA PARA WHATSAPP
+        // =========================================================================
+        function baixarPDF() {
+            const btn = document.getElementById('btn-baixar-pdf');
+            const textoOriginal = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i> Gerando PDF...`;
+            lucide.createIcons();
+
+            const elemento = document.getElementById('area-impressao');
+            const nomeClienteLimpo = (estado.clienteNome.trim() || 'Cliente')
+                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-zA-Z0-9]/g, '_');
+
+            const nomeArquivo = `Orcamento_Nelson_Cobertino_${nomeClienteLimpo}.pdf`;
+
+            const opcoes = {
+                margin: [10, 10, 10, 10],
+                filename: nomeArquivo,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true, logging: false },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opcoes).from(elemento).save()
+                .then(() => {
+                    btn.disabled = false;
+                    btn.innerHTML = textoOriginal;
+                    lucide.createIcons();
+                    mostrarToast('PDF baixado com sucesso!');
+                })
+                .catch(err => {
+                    console.error('Erro ao gerar PDF:', err);
+                    btn.disabled = false;
+                    btn.innerHTML = textoOriginal;
+                    lucide.createIcons();
+                    window.print(); // Fallback para janela de impressão
+                });
+        }
+
+        function copiarResumoWhatsApp() {
+            const { totalMateriais, totalMaoObra, totalGeral } = calcularTotais();
+            const nomeProf = estado.profNome.trim() || 'Nelson Cobertino';
+            const nomeCli = estado.clienteNome.trim() || 'Cliente';
+            const prazo = estado.prazo.trim() || '10 dias após pagamento efetivado';
+
+            let texto = `*PROPOSTA DE ORÇAMENTO - ${nomeProf.toUpperCase()}*\n`;
+            texto += `📅 Data: ${formatarDataBR(estado.data)}\n`;
+            texto += `👤 Cliente: ${nomeCli}\n`;
+            if (estado.clienteEndereco.trim()) {
+                texto += `📍 Obra: ${estado.clienteEndereco.trim()}\n`;
+            }
+            texto += `\n*1. MATERIAIS:*\n`;
+
+            const mats = estado.materiais.filter(m => m.nome.trim() !== '' || m.valorUnitario > 0);
+            if (mats.length === 0) {
+                texto += `• Nenhum material incluso\n`;
+            } else {
+                mats.forEach(m => {
+                    const sub = (Number(m.quantidade) || 0) * (Number(m.valorUnitario) || 0);
+                    texto += `• ${m.quantidade}x ${m.nome || 'Material'} (${formatarMoeda(m.valorUnitario)}) = *${formatarMoeda(sub)}*\n`;
+                });
+            }
+            texto += `Subtotal Materiais: *${formatarMoeda(totalMateriais)}*\n`;
+
+            texto += `\n*2. MÃO DE OBRA:*\n`;
+            const servs = estado.maoDeObra.filter(s => s.descricao.trim() !== '' || s.valor > 0);
+            if (servs.length === 0) {
+                texto += `• Conforme combinado\n`;
+            } else {
+                servs.forEach(s => {
+                    texto += `• ${s.descricao || 'Serviço'} = *${formatarMoeda(s.valor)}*\n`;
+                });
+            }
+            texto += `Subtotal Mão de Obra: *${formatarMoeda(totalMaoObra)}*\n`;
+
+            texto += `\n⏳ *Prazo de conclusão:* ${prazo}\n`;
+            if (estado.condicoes.trim()) {
+                texto += `📝 *Obs:* ${estado.condicoes.trim()}\n`;
+            }
+            texto += `\n💰 *VALOR TOTAL GERAL: ${formatarMoeda(totalGeral)}*`;
+
+            // Copia usando execCommand conforme diretriz para compatibilidade em iframes (Google Sites)
+            const textareaTemp = document.createElement('textarea');
+            textareaTemp.value = texto;
+            textareaTemp.style.position = 'fixed';
+            textareaTemp.style.opacity = '0';
+            document.body.appendChild(textareaTemp);
+            textareaTemp.select();
+            try {
+                document.execCommand('copy');
+                mostrarToast('Resumo copiado! Cole no WhatsApp do cliente.');
+            } catch (err) {
+                mostrarToast('Não foi possível copiar automaticamente.');
+            }
+            document.body.removeChild(textareaTemp);
+        }
+
+        // =========================================================================
+        // MODAL DE LIMPEZA E UTILITÁRIOS
+        // =========================================================================
+        function confirmarLimparTudo() {
+            document.getElementById('modal-confirmacao').classList.remove('hidden');
+        }
+
+        function fecharModalConfirmacao() {
+            document.getElementById('modal-confirmacao').classList.add('hidden');
+        }
+
+        function executarLimparTudo() {
+            estado = {
+                profNome: document.getElementById('prof-nome').value || 'Nelson Cobertino',
+                profTelefone: document.getElementById('prof-telefone').value || '',
+                profDoc: document.getElementById('prof-doc').value || '',
+                clienteNome: '',
+                clienteEndereco: '',
+                data: new Date().toISOString().split('T')[0],
+                prazo: '10 dias após pagamento efetivado',
+                condicoes: '',
+                materiais: [{ id: Date.now(), nome: '', quantidade: 1, valorUnitario: 0 }],
+                maoDeObra: [{ id: Date.now() + 1, descricao: '', valor: 0 }]
+            };
+            salvarDadosLocal();
+            preencherInputsIniciais();
+            renderizarEditorMateriais();
+            renderizarEditorMaoObra();
+            recalcularTotais();
+            fecharModalConfirmacao();
+            mostrarToast('Novo orçamento iniciado!');
+        }
+
+        function mostrarToast(mensagem) {
+            const toast = document.getElementById('toast');
+            const msg = document.getElementById('toast-mensagem');
+            msg.textContent = mensagem;
+
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.remove('translate-y-4', 'opacity-0');
+            }, 10);
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-4', 'opacity-0');
+                setTimeout(() => toast.classList.add('hidden'), 300);
+            }, 3000);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+    </script>
+</body>
+</html>
